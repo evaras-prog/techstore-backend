@@ -36,8 +36,8 @@ cada endpoint pendiente.
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/productos` | Lista todos los productos | — | No | Público | 200 Éxito | Incluye su categoría |
 | GET | `/api/v1/productos/{id}` | Detalle de un producto | — | No | Público | 200 Éxito, 404 No encontrado | |
-| POST | `/api/v1/productos` | Crea un producto | `{nombre, precio, stock, categoria: {id}}` | Sí | ADMIN | 201 Creado, 400 Datos inválidos, 401, 403, 404 Categoría inexistente | `precio` mayor a 0; `stock` mayor o igual a 0 |
-| PUT | `/api/v1/productos/{id}` | Actualiza un producto | `{nombre, precio, stock, categoria: {id}}` | Sí | ADMIN | 200 Éxito, 400, 401, 403, 404 | |
+| POST | `/api/v1/productos` | Crea un producto | `{codigo, nombre, precio, stock, categoria: {id}, descripcion, imagen, stockCritico, oferta, precioOferta}` | Sí | ADMIN | 201 Creado, 400 Datos inválidos, 401, 403, 404 Categoría inexistente, 409 Código repetido | `codigo` obligatorio y único; `precio` mayor a 0; `stock` mayor o igual a 0; en oferta, `precioOferta` mayor a 0 y menor que `precio` |
+| PUT | `/api/v1/productos/{id}` | Actualiza un producto | `{codigo, nombre, precio, stock, categoria: {id}, descripcion, imagen, stockCritico, oferta, precioOferta}` | Sí | ADMIN | 200 Éxito, 400, 401, 403, 404, 409 Código repetido | Mismas reglas que al crear |
 | DELETE | `/api/v1/productos/{id}` | Elimina un producto | — | Sí | ADMIN | 204 Sin contenido, 401, 403, 404 | |
 
 ## Endpoints pendientes
