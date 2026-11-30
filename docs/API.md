@@ -19,6 +19,7 @@ cada endpoint pendiente.
 | POST | `/api/v1/auth/registro` | Registra un usuario con rol CLIENTE y devuelve su token | `{nombre, email, password}` | No | Público | 201 Creado, 400 Datos inválidos, 409 Email ya registrado | La contraseña se guarda cifrada (BCrypt) y debe tener 6 caracteres o más |
 | POST | `/api/v1/auth/login` | Inicia sesión y devuelve un token JWT | `{email, password}` | No | Público | 200 Éxito, 400 Datos inválidos, 401 Credenciales inválidas | Mismo mensaje de error si el email no existe o la clave es incorrecta |
 | GET | `/api/v1/auth/yo` | Devuelve el correo y los roles del usuario del token | — | Sí | Cualquier rol | 200 Éxito, 401 Sin token o token inválido | Útil para verificar la sesión |
+| POST | `/api/v1/auth/refresh` | Renueva el token de un usuario con sesión vigente | — | Sí | Cualquier rol | 200 Éxito, 401 Sin token, inválido o vencido | Devuelve `{token, nombre, email, rol}`; un token vencido no se puede renovar |
 
 ## Categorías — `/api/v1/categorias`
 
@@ -44,7 +45,6 @@ cada endpoint pendiente.
 
 | Método | Ruta | Descripción | Roles | Responsable |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/refresh` | Renueva el token de un usuario con sesión vigente | Cualquier rol | Esteban |
 | GET, POST, PUT, DELETE | `/api/v1/usuarios` | Gestión de usuarios (crear vendedores, cambiar roles) | ADMIN | Víctor |
 | GET | `/api/v1/boletas`, `/api/v1/boletas/{id}` | Lista y detalle de órdenes | ADMIN, VENDEDOR | Víctor |
 | POST | `/api/v1/boletas` | Crea una orden (compra) y descuenta stock | CLIENTE, ADMIN | Víctor |
