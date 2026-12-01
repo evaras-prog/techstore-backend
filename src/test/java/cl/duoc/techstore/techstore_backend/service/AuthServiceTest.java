@@ -54,8 +54,9 @@ class AuthServiceTest {
     void registrarCreaUnClienteConLaClaveCifrada() {
         when(jwtService.generarToken(any())).thenReturn("token");
 
-        AuthResponse respuesta = authService.registrar(
-                new RegistroRequest("Ana", "ana@correo.cl", "123456"));
+        AuthResponse respuesta = authService.registrar(new RegistroRequest(
+                "Ana", "ana@correo.cl", "123456", "111111111", "Pérez",
+                "Región Metropolitana de Santiago", "Santiago", "Alameda 123"));
 
         ArgumentCaptor<Usuario> captor = ArgumentCaptor.forClass(Usuario.class);
         verify(usuarioRepository).save(captor.capture());
@@ -65,6 +66,11 @@ class AuthServiceTest {
         assertThat(passwordEncoder.matches("123456", guardado.getPassword())).isTrue();
         assertThat(respuesta.token()).isEqualTo("token");
         assertThat(respuesta.rol()).isEqualTo("CLIENTE");
+        assertThat(guardado.getRun()).isEqualTo("111111111");
+        assertThat(respuesta.apellidos()).isEqualTo("Pérez");
+        assertThat(respuesta.region()).isEqualTo("Región Metropolitana de Santiago");
+        assertThat(respuesta.comuna()).isEqualTo("Santiago");
+        assertThat(respuesta.direccion()).isEqualTo("Alameda 123");
     }
 
     @Test
@@ -72,7 +78,7 @@ class AuthServiceTest {
         when(usuarioRepository.existsByEmail("ana@correo.cl")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.registrar(
-                new RegistroRequest("Ana", "ana@correo.cl", "123456")))
+                new RegistroRequest("Ana", "ana@correo.cl", "123456", null, null, null, null, null)))
                 .isInstanceOf(ConflictoException.class);
 
         verify(usuarioRepository, never()).save(any());
