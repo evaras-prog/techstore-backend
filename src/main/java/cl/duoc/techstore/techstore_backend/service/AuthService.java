@@ -29,6 +29,11 @@ public class AuthService {
         usuario.setEmail(datos.email());
         usuario.setPassword(passwordEncoder.encode(datos.password()));
         usuario.setRol(Rol.CLIENTE);
+        usuario.setRun(datos.run());
+        usuario.setApellidos(datos.apellidos());
+        usuario.setRegion(datos.region());
+        usuario.setComuna(datos.comuna());
+        usuario.setDireccion(datos.direccion());
         usuarioRepository.save(usuario);
 
         return construirRespuesta(usuario);
@@ -52,6 +57,7 @@ public class AuthService {
 
     private AuthResponse construirRespuesta(Usuario usuario) {
         return new AuthResponse(jwtService.generarToken(usuario),
-                usuario.getNombre(), usuario.getEmail(), usuario.getRol().name());
+                usuario.getNombre(), usuario.getEmail(), usuario.getRol().name(),
+                usuario.getApellidos(), usuario.getRegion(), usuario.getComuna(), usuario.getDireccion());
     }
 }
