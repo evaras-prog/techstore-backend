@@ -41,11 +41,84 @@ cada endpoint pendiente.
 | PUT | `/api/v1/productos/{id}` | Actualiza un producto | `{codigo, nombre, precio, stock, categoria: {id}, descripcion, imagen, stockCritico, oferta, precioOferta}` | Sí | ADMIN | 200 Éxito, 400, 401, 403, 404, 409 Código repetido | Mismas reglas que al crear |
 | DELETE | `/api/v1/productos/{id}` | Elimina un producto | — | Sí | ADMIN | 204 Sin contenido, 401, 403, 404 | |
 
+## Usuarios - `/api/v1/usuarios`
+
+| Método | Ruta | Descripción | Datos de entrada | Autenticación | Roles | Respuestas | Observaciones |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/usuarios` | Lista todos los usuarios | - | Sí | ADMIN | 200, 401, 403 | No devuelve contraseñas |
+| GET | `/api/v1/usuarios/{id}` | Busca un usuario por ID | - | Sí | ADMIN | 200, 401, 403, 404 | Devuelve UsuarioResponse |
+| POST | `/api/v1/usuarios` | Crea un usuario | UsuarioRequest | Sí | ADMIN | 201, 400, 401, 403, 409 | Permite crear usuarios y asignar roles |
+| PUT | `/api/v1/usuarios/{id}` | Actualiza datos y rol | UsuarioRequest | Sí | ADMIN | 200, 400, 401, 403, 404, 409 | Contraseña opcional |
+| DELETE | `/api/v1/usuarios/{id}` | Elimina un usuario | - | Sí | ADMIN | 204, 401, 403, 404, 409 | No permite eliminar la propia cuenta |
+
+### Datos de entrada: UsuarioRequest
+
+Ejemplo para crear un vendedor:
+
+```json
+{
+  "nombre": "Vendedor de prueba",
+  "email": "vendedor-prueba@example.test",
+  "password": "ClaveEjemplo123",
+  "rol": "VENDEDOR",
+  "run": null,
+  "apellidos": null,
+  "region": null,
+  "comuna": null,
+  "direccion": null
+}
+```
+
+### Datos de salida: UsuarioResponse
+
+```json
+{
+  "id": 10,
+  "nombre": "Vendedor de prueba",
+  "email": "vendedor-prueba@example.test",
+  "rol": "VENDEDOR",
+  "run": null,
+  "apellidos": null,
+  "region": null,
+  "comuna": null,
+  "direccion": null
+}
+```
+
+### Reglas de negocio y seguridad
+
+- Todos los endpoints requieren un JWT válido y rol ADMIN.
+- Los roles disponibles son ADMIN, VENDEDOR y CLIENTE.
+- El nombre, email y rol son obligatorios.
+- El email debe tener un formato válido y ser único.
+- La contraseña es obligatoria al crear un usuario.
+- La contraseña debe tener al menos 6 caracteres y no superar 72 bytes en UTF-8.
+- Las contraseñas se almacenan mediante hash BCrypt.
+- Las respuestas nunca incluyen la contraseña ni su hash.
+- Al actualizar, omitir la contraseña conserva el hash existente.
+- PUT actualiza los datos completos del usuario.
+- Los datos de contacto son opcionales.
+- El administrador no puede eliminar su propia cuenta ni quitarse su propio rol ADMIN.
+- VENDEDOR y CLIENTE reciben HTTP 403 al intentar acceder al módulo.
+- Las solicitudes sin token válido reciben HTTP 401.
+
+### Verificación y testing
+
+| Herramienta | Resultado |
+|---|---|
+| UsuarioServiceTest (JUnit y Mockito) | 13 pruebas aprobadas |
+| ApiUsuariosTest (MockMvc y H2) | 12 pruebas aprobadas |
+| Suite completa del backend | 63 pruebas aprobadas |
+| Postman Collection Runner | 14 solicitudes y 26 validaciones aprobadas |
+| MySQL | CRUD y persistencia verificados |
+| Swagger UI | Cinco operaciones CRUD disponibles |
+
+Los resultados corresponden a las pruebas locales del módulo realizadas el 1 de diciembre de 2026.
+
 ## Endpoints pendientes
 
 | Método | Ruta | Descripción | Roles | Responsable |
 |---|---|---|---|---|
-| GET, POST, PUT, DELETE | `/api/v1/usuarios` | Gestión de usuarios (crear vendedores, cambiar roles) | ADMIN | Víctor |
 | GET | `/api/v1/boletas`, `/api/v1/boletas/{id}` | Lista y detalle de órdenes | ADMIN, VENDEDOR | Víctor |
 | POST | `/api/v1/boletas` | Crea una orden (compra) y descuenta stock | CLIENTE, ADMIN | Víctor |
 
