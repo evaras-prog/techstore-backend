@@ -61,3 +61,428 @@ cada endpoint pendiente.
 | 403 | Autenticado, pero sin permiso para el recurso |
 | 404 | Recurso no encontrado |
 | 409 | Conflicto (por ejemplo, email ya registrado) |
+
+
+<!-- MODULO_BOLETAS_EP3 -->
+
+## Módulo de boletas y detalles de compra
+
+El módulo permite registrar compras, calcular sus totales,
+descontar el stock disponible y consultar las boletas
+almacenadas en la base de datos MySQL.
+
+La boleta corresponde a un registro interno de compra
+del proyecto académico. No representa un documento
+tributario electrónico emitido por el SII.
+
+### Endpoints REST
+
+URL base: `http://localhost:8080/api/v1`
+
+| Método | Endpoint | Descripción | Roles autorizados |
+|--------|----------|-------------|-------------------|
+| GET | `/boletas` | Listar boletas | ADMIN, VENDEDOR |
+| GET | `/boletas/{id}` | Consultar boleta por ID | ADMIN, VENDEDOR |
+| POST | `/boletas` | Registrar una compra | ADMIN, CLIENTE |
+
+No se habilitan operaciones PUT, PATCH ni DELETE
+sobre las boletas.
+
+### Autenticación y autorización
+
+Las solicitudes requieren un token JWT válido,
+enviado mediante la cabecera:
+
+```http
+Authorization: Bearer <token>
+Content-Type: application/json
+```
+
+El usuario comprador se obtiene desde la identidad
+autenticada mediante JWT.
+
+El cliente no debe enviar un identificador de usuario,
+precios unitarios, subtotales ni el total de la compra.
+
+Estos valores son determinados por el backend.
+
+| Operación | ADMIN | VENDEDOR | CLIENTE |
+|-----------|-------|----------|---------|
+| Listar boletas | Sí | Sí | No |
+| Consultar boleta | Sí | Sí | No |
+| Registrar compra | Sí | No | Sí |
+| Modificar boleta | No | No | No |
+| Eliminar boleta | No | No | No |
+
+### Registrar una compra
+
+**POST `/api/v1/boletas`**
+
+Roles autorizados: ADMIN y CLIENTE.
+
+Ejemplo de solicitud JSON:
+
+```json
+{
+  "detalles": [
+    {
+      "productoId": 7,
+      "cantidad": 2
+    },
+    {
+      "productoId": 8,
+      "cantidad": 1
+    }
+  ]
+}
+```
+
+Validaciones de la solicitud:
+
+- La lista de detalles es obligatoria.
+- Debe contener entre 1 y 100 líneas.
+- Cada detalle debe contener un productoId válido.
+- Los identificadores deben ser positivos.
+- Las cantidades deben ser enteros positivos.
+- Los productos deben existir.
+- Debe existir stock suficiente para toda la compra.
+
+Si un producto aparece varias veces, sus cantidades
+se consolidan antes de validar la disponibilidad.
+
+### Respuesta de compra exitosa
+
+Código HTTP: `201 Created`.
+
+Ejemplo ilustrativo basado en las pruebas realizadas
+durante la evaluación:
+
+```json
+{
+  "id": 1,
+  "usuarioId": 6,
+  "usuarioNombre": "Cliente Boletas Test",
+  "usuarioEmail": "boletas-881e5825@example.test",
+  "fecha": "2026-12-01T21:22:24.293952Z",
+  "total": 259990,
+  "detalles": [
+    {
+      "id": 1,
+      "productoId": 7,
+      "nombreProducto": "Producto Normal Test",
+      "cantidad": 2,
+      "precioUnitario": 100000,
+      "subtotal": 200000
+    },
+    {
+      "id": 2,
+      "productoId": 8,
+      "nombreProducto": "Producto Oferta Test",
+      "cantidad": 1,
+      "precioUnitario": 59990,
+      "subtotal": 59990
+    }
+  ]
+}
+```
+
+Los identificadores anteriores corresponden a registros
+temporales utilizados durante las pruebas.
+No deben utilizarse como identificadores permanentes.
+
+Los importes se representan como números enteros
+en pesos chilenos (CLP).
+
+La respuesta utiliza BoletaResponse y DetalleResponse,
+evitando exponer directamente las entidades JPA
+o las contraseñas de los usuarios.
+
+### Listar boletas
+
+**GET `/api/v1/boletas`**
+
+Roles autorizados: ADMIN y VENDEDOR.
+
+Código HTTP: `200 OK`.
+
+Devuelve una lista de objetos BoletaResponse,
+ordenada por fecha descendente e identificador descendente.
+
+Si no existen compras registradas, devuelve:
+
+```json
+[]
+```
+
+### Consultar una boleta
+
+**GET `/api/v1/boletas/{id}`**
+
+Roles autorizados: ADMIN y VENDEDOR.
+
+Devuelve la información de la boleta solicitada,
+incluyendo el comprador, fecha, total y detalles.
+
+Código HTTP:
+
+- 200: boleta encontrada.
+- 404: boleta inexistente.
+
+### Códigos de respuesta HTTP
+
+| Código | Estado | Descripción |
+|--------|--------|-------------|
+| 200 | OK | Consulta realizada correctamente |
+| 201 | Created | Compra registrada |
+| 400 | Bad Request | Solicitud o datos inválidos |
+| 401 | Unauthorized | Autenticación ausente o inválida |
+| 403 | Forbidden | Rol sin autorización |
+| 404 | Not Found | Usuario, producto o boleta inexistente |
+| 409 | Conflict | Stock insuficiente u otro conflicto de negocio |
+
+Ejemplo de respuesta por stock insuficiente:
+
+```json
+{
+  "status": 409,
+  "error": "Conflict",
+  "mensaje": "Stock insuficiente para: Producto Concurrencia Test",
+  "ruta": "/api/v1/boletas",
+  "detalles": {}
+}
+```
+
+El manejador global de excepciones centraliza
+las respuestas de error de la aplicación.
+
+### Reglas de negocio
+
+1. Identificar al comprador mediante el token JWT.
+2. Consolidar productos repetidos en la solicitud.
+3. Consultar y bloquear los productos por identificador.
+4. Validar la disponibilidad de todas las unidades.
+5. Obtener el precio vigente desde la base de datos.
+6. Aplicar el precio de oferta cuando corresponda
+   y sea válido.
+7. Calcular cada subtotal y el total de la compra.
+8. Descontar el stock de los productos.
+9. Persistir la boleta y sus detalles.
+10. Devolver la respuesta mediante un DTO.
+
+Fórmulas utilizadas:
+
+- Subtotal = cantidad x precio unitario.
+- Total = suma de los subtotales.
+- Stock final = stock inicial - cantidad comprada.
+
+Los detalles conservan el nombre y precio unitario
+del producto al momento de registrar la compra.
+
+Las modificaciones posteriores de precios no alteran
+los importes históricos almacenados en las boletas.
+
+### Modelo de datos
+
+Entidades incorporadas:
+
+- Boleta.
+- DetalleBoleta.
+
+Relaciones:
+
+| Entidad principal | Entidad relacionada | Cardinalidad |
+|-------------------|---------------------|--------------|
+| Usuario | Boleta | 1:N |
+| Boleta | DetalleBoleta | 1:N |
+| Producto | DetalleBoleta | 1:N |
+
+La persistencia se realiza mediante Spring Data JPA,
+Hibernate y MySQL con el motor InnoDB.
+
+Las claves foráneas mantienen la integridad referencial
+entre los registros.
+
+La eliminación de un usuario o producto asociado
+a una compra puede ser rechazada por las restricciones
+de integridad referencial.
+
+### Transacciones y concurrencia
+
+El método de registro de compras utiliza `@Transactional`
+para agrupar las operaciones de persistencia.
+
+El repositorio de productos incorpora un método con
+`PESSIMISTIC_WRITE` para bloquear los registros
+durante el procesamiento de una compra.
+
+Los productos se consultan en orden ascendente de
+identificador para reducir el riesgo de interbloqueos.
+
+Si una operación produce una excepción no controlada
+de tipo RuntimeException, la transacción puede revertirse
+según las reglas de rollback de Spring.
+
+Se realizaron pruebas de rollback después de escrituras
+en H2 y pruebas de compras concurrentes en H2 y MySQL.
+
+En MySQL, dos solicitudes de compra sobre un producto
+con stock inicial de una unidad obtuvieron:
+
+- Una respuesta HTTP 201.
+- Una respuesta HTTP 409.
+- Una sola boleta adicional registrada.
+- Stock final igual a cero.
+
+Este resultado verifica el escenario probado entre
+compras. No constituye una garantía frente a todas
+las condiciones de concurrencia posibles.
+
+Queda pendiente verificar específicamente la interacción
+entre compras y actualizaciones administrativas
+simultáneas del inventario.
+
+### Estructura del módulo
+
+```text
+controller/
+    BoletaController.java
+
+service/
+    BoletaService.java
+
+dto/
+    BoletaRequest.java
+    BoletaResponse.java
+
+model/
+    Boleta.java
+    DetalleBoleta.java
+
+repository/
+    BoletaRepository.java
+    DetalleBoletaRepository.java
+    ProductoRepository.java
+
+config/
+    SecurityConfig.java
+```
+
+Se mantiene la separación de responsabilidades entre
+controladores, servicios y repositorios.
+
+### Documentación Swagger
+
+Swagger UI:
+
+`http://localhost:8080/swagger-ui/index.html`
+
+Documento OpenAPI:
+
+`http://localhost:8080/v3/api-docs`
+
+Los tres endpoints del módulo se encuentran registrados
+en OpenAPI bajo la sección Boletas.
+
+### Pruebas automatizadas
+
+Para ejecutar la suite completa del backend:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Para ejecutar las pruebas unitarias del módulo:
+
+```powershell
+.\mvnw.cmd "-Dtest=BoletaServiceTest" test
+```
+
+Para ejecutar las pruebas de integración:
+
+```powershell
+.\mvnw.cmd "-Dtest=ApiBoletasTest" test
+```
+
+Resultados verificados el 1 de diciembre de 2026
+en la rama feature/boletas:
+
+| Clase de prueba | Pruebas | Fallos | Errores |
+|-----------------|---------|--------|---------|
+| BoletaServiceTest | 16 | 0 | 0 |
+| ApiBoletasTest | 18 | 0 | 0 |
+| Suite completa del backend | 72 | 0 | 0 |
+
+Las 34 pruebas propias del módulo están incluidas
+en las 72 pruebas totales del backend de esta rama.
+
+BoletaServiceTest utiliza JUnit y Mockito para verificar
+la lógica de negocio de forma aislada.
+
+ApiBoletasTest utiliza Spring Boot, MockMvc y una
+base de datos H2 independiente.
+
+Las pruebas comprueban:
+
+- Cálculo de precios, subtotales y totales.
+- Aplicación de ofertas.
+- Descuento de stock.
+- Consolidación de productos repetidos.
+- Validación de solicitudes.
+- Manejo de excepciones.
+- Autenticación y autorización por roles.
+- Persistencia de boletas y detalles.
+- Rollback transaccional.
+- Compras concurrentes.
+
+### Verificación funcional con MySQL y Postman
+
+Las pruebas funcionales se realizaron con MySQL 8.4.3
+y Spring Boot 4.1.2.
+
+Se verificó una compra por 259990 CLP, incluyendo
+dos productos normales y un producto en oferta.
+
+También se verificó una compra concurrente por 25000 CLP.
+
+Las consultas SQL confirmaron la integridad de los
+totales, los detalles y el descuento de stock.
+
+Resultado de Postman Collection Runner:
+
+| Indicador | Resultado |
+|-----------|-----------|
+| Solicitudes de la colección | 15 |
+| Aserciones aprobadas | 29 |
+| Aserciones fallidas | 0 |
+| Errores | 0 |
+| Iteraciones | 1 |
+| Duración total | 8901 ms |
+| Tiempo promedio de respuesta | 332 ms |
+
+Los datos temporales utilizados durante las pruebas
+fueron eliminados mediante una limpieza transaccional
+controlada, conservando los dos usuarios originales,
+las cinco categorías y los seis productos originales.
+
+La colección de evidencias utiliza identificadores
+temporales y necesita recrear sus datos de prueba
+para poder ejecutarse nuevamente con los mismos resultados.
+
+### Consideraciones para la integración con React
+
+El frontend deberá:
+
+- Enviar el token JWT mediante Authorization Bearer.
+- Enviar únicamente los identificadores de productos
+  y las cantidades seleccionadas para la compra.
+- Utilizar el total devuelto por el backend.
+- Actualizar el carrito después de una compra exitosa.
+- Consultar nuevamente el catálogo para actualizar
+  el stock disponible.
+- Evitar descontar stock de manera duplicada.
+- Mostrar mensajes adecuados ante errores HTTP.
+- Restringir la consulta de boletas a ADMIN y VENDEDOR.
+
+El módulo no incorpora procesamiento real de pagos,
+emisión tributaria, eliminación de boletas
+ni cambios de estado de pedidos.
